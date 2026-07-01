@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Security Report — Android Auditor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #050a0f;
+      --panel: #0a1520;
+      --panel2: #0d1e2e;
+      --border: #0d2235;
+      --accent: #00e5ff;
+      --accent2: #ff3d71;
+      --accent3: #39ff14;
+      --text: #c8dae8;
+      --dim: #4a6a7a;
+      --critical: #ff1744;
+      --high: #ff6d00;
+      --medium: #ffd600;
+      --low: #69f0ae;
+      --info: #40c4ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.025) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── HEADER ─────────────────────────────────────── */
+    header {
+      padding: 30px 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 16px; }
+
+    .logo-sm {
+      width: 46px; height: 46px;
+      background: linear-gradient(135deg, var(--accent), #0077ff);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 24px rgba(0,229,255,0.35);
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--accent), #7b61ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header .scan-time {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--dim);
+    }
+
+    .btn-rescan {
+      padding: 10px 22px;
+      background: transparent;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      color: var(--accent);
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-decoration: none;
+      display: inline-block;
+    }
+
+    .btn-rescan:hover { background: rgba(0,229,255,0.1); }
+
+    /* ── DEVICE HERO ─────────────────────────────────── */
+    .device-hero {
+      background: linear-gradient(135deg, #0a1a2f, #050a0f);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 36px;
+      margin-bottom: 28px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: start;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .device-hero::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), #7b61ff, var(--accent2));
+    }
+
+    .device-hero h2 {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .device-hero .model-sub {
+      color: var(--dim);
+      font-size: 0.9rem;
+      margin-top: 4px;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    .device-props {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .device-prop {
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+    }
+
+    .device-prop .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--dim);
+      margin-bottom: 4px;
+    }
+
+    .device-prop .value {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.9rem;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .security-flags {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 180px;
+    }
+
+    .flag {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .flag.ok    { border-color: rgba(105,240,174,0.3); background: rgba(105,240,174,0.06); color: var(--low); }
+    .flag.warn  { border-color: rgba(255,214,0,0.3);   background: rgba(255,214,0,0.06);   color: var(--medium); }
+    .flag.danger{ border-color: rgba(255,23,68,0.3);   background: rgba(255,23,68,0.06);   color: var(--critical); }
+    .flag.info  { border-color: rgba(64,196,255,0.3);  background: rgba(64,196,255,0.06);  color: var(--info); }
+
+    /* ── SEVERITY SUMMARY ───────────────────────────── */
+    .severity-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .sev-card {
+      border-radius: 14px;
+      padding: 22px 16px;
+      text-align: center;
+      border: 1px solid;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sev-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 3px;
+    }
+
+    .sev-card.critical { border-color: rgba(255,23,68,0.35);  background: rgba(255,23,68,0.07); }
+    .sev-card.critical::after { background: var(--critical); }
+    .sev-card.high     { border-color: rgba(255,109,0,0.35);  background: rgba(255,109,0,0.07); }
+    .sev-card.high::after { background: var(--high); }
+    .sev-card.medium   { border-color: rgba(255,214,0,0.35);  background: rgba(255,214,0,0.07); }
+    .sev-card.medium::after { background: var(--medium); }
+    .sev-card.low      { border-color: rgba(105,240,174,0.35); background: rgba(105,240,174,0.07); }
+    .sev-card.low::after { background: var(--low); }
+    .sev-card.info     { border-color: rgba(64,196,255,0.35);  background: rgba(64,196,255,0.07); }
+    .sev-card.info::after { background: var(--info); }
+
+    .sev-card .count {
+      font-size: 2.8rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .sev-card.critical .count { color: var(--critical); }
+    .sev-card.high .count     { color: var(--high); }
+    .sev-card.medium .count   { color: var(--medium); }
+    .sev-card.low .count      { color: var(--low); }
+    .sev-card.info .count     { color: var(--info); }
+
+    .sev-card .label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--dim);
+      margin-top: 6px;
+    }
+
+    /* ── SECTION HEADERS ───────────────────────────── */
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 36px 0 16px;
+    }
+
+    .section-header h2 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .section-header .badge {
+      background: rgba(0,229,255,0.1);
+      border: 1px solid rgba(0,229,255,0.25);
+      color: var(--accent);
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 50px;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    .section-header .sep {
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── APP TABLE ──────────────────────────────────── */
+    .filter-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+
+    .filter-btn {
+      padding: 7px 16px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      color: var(--dim);
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover,
+    .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.06); }
+    .filter-btn.f-critical.active { border-color: var(--critical); color: var(--critical); background: rgba(255,23,68,0.06); }
+    .filter-btn.f-high.active     { border-color: var(--high); color: var(--high); background: rgba(255,109,0,0.06); }
+    .filter-btn.f-medium.active   { border-color: var(--medium); color: var(--medium); background: rgba(255,214,0,0.06); }
+    .filter-btn.f-low.active      { border-color: var(--low); color: var(--low); background: rgba(105,240,174,0.06); }
+
+    .search-box {
+      flex: 1;
+      max-width: 300px;
+      padding: 7px 14px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-box:focus { border-color: var(--accent); }
+
+    .app-table-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead th {
+      padding: 14px 16px;
+      text-align: left;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--dim);
+      border-bottom: 1px solid var(--border);
+      background: rgba(0,0,0,0.3);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(13,34,53,0.6);
+      transition: background 0.15s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(0,229,255,0.03); }
+
+    tbody td {
+      padding: 13px 16px;
+      font-size: 0.85rem;
+    }
+
+    .pkg-name {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--dim);
+    }
+
+    .app-label { font-weight: 600; color: var(--text); }
+
+    .severity-badge {
+      display: inline-block;
+      padding: 3px 11px;
+      border-radius: 50px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .sev-critical { background: rgba(255,23,68,0.15);  color: var(--critical); border: 1px solid rgba(255,23,68,0.3); }
+    .sev-high     { background: rgba(255,109,0,0.15);  color: var(--high);     border: 1px solid rgba(255,109,0,0.3); }
+    .sev-medium   { background: rgba(255,214,0,0.15);  color: var(--medium);   border: 1px solid rgba(255,214,0,0.3); }
+    .sev-low      { background: rgba(105,240,174,0.15);color: var(--low);      border: 1px solid rgba(105,240,174,0.3); }
+    .sev-info     { background: rgba(64,196,255,0.1);  color: var(--info);     border: 1px solid rgba(64,196,255,0.2); }
+
+    .type-badge {
+      display: inline-block;
+      padding: 3px 11px;
+      border-radius: 50px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .type-system { background: rgba(64,196,255,0.1); color: var(--info); border: 1px solid rgba(64,196,255,0.2); }
+    .type-third-party { background: rgba(0,229,255,0.08); color: var(--accent); border: 1px solid rgba(0,229,255,0.18); }
+    .type-review { background: rgba(255,214,0,0.1); color: var(--medium); border: 1px solid rgba(255,214,0,0.22); }
+
+    .perm-chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-family: 'Share Tech Mono', monospace;
+      background: rgba(255,23,68,0.1);
+      color: #ff8a80;
+      margin: 2px;
+      border: 1px solid rgba(255,23,68,0.2);
+    }
+
+    .expand-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--dim);
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .expand-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .detail-row { display: none; }
+    .detail-row.open { display: table-row; }
+
+    .detail-cell {
+      padding: 16px 20px;
+      background: rgba(0,0,0,0.25);
+      border-top: 1px dashed var(--border);
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .detail-kv .k { font-size: 0.7rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+    .detail-kv .v { font-family: 'Share Tech Mono', monospace; font-size: 0.82rem; color: var(--text); word-break: break-all; }
+
+    /* ── ACCOUNTS SECTION ───────────────────────────── */
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .account-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    .account-card .acc-icon {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+
+    .acc-gmail { background: rgba(234,67,53,0.15); }
+    .acc-google { background: rgba(66,133,244,0.15); }
+    .acc-other { background: rgba(255,214,0,0.1); }
+
+    .account-card .acc-name {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.9rem;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .account-card .acc-type {
+      font-size: 0.75rem;
+      color: var(--dim);
+      margin-top: 4px;
+    }
+
+    .account-card .linked-apps {
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: var(--dim);
+    }
+
+    .account-card .linked-apps span {
+      display: inline-block;
+      background: rgba(0,229,255,0.07);
+      border: 1px solid rgba(0,229,255,0.15);
+      color: var(--info);
+      border-radius: 4px;
+      padding: 2px 7px;
+      margin: 2px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+    }
+
+    /* ── EXTRA INFO CARDS ─────────────────────────────── */
+    .info-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .info-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 22px;
+    }
+
+    .info-card h3 {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(13,34,53,0.6);
+      font-size: 0.85rem;
+      gap: 10px;
+    }
+
+    .info-item:last-child { border-bottom: none; }
+    .info-item .k { color: var(--dim); flex-shrink: 0; }
+    .info-item .v {
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--text);
+      text-align: right;
+      word-break: break-all;
+    }
+
+    .risk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .risk-item {
+      border-radius: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,0.2);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .risk-item strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .risk-item.high { border-color: rgba(255,109,0,0.35); background: rgba(255,109,0,0.07); }
+    .risk-item.medium { border-color: rgba(255,214,0,0.35); background: rgba(255,214,0,0.07); }
+    .risk-item.low { border-color: rgba(105,240,174,0.35); background: rgba(105,240,174,0.07); }
+
+    .helper-note {
+      margin-top: 12px;
+      color: var(--dim);
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+
+    .wifi-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wifi-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(0,229,255,0.08), rgba(11,26,42,0.9));
+    }
+
+    .wifi-main {
+      min-width: 0;
+    }
+
+    .wifi-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .wifi-subtitle {
+      margin-top: 4px;
+      color: var(--dim);
+      font-size: 0.78rem;
+      font-family: 'Share Tech Mono', monospace;
+      word-break: break-word;
+    }
+
+    .wifi-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .wifi-pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,229,255,0.18);
+      background: rgba(0,0,0,0.26);
+      color: var(--accent);
+      font-size: 0.74rem;
+      font-family: 'Share Tech Mono', monospace;
+      white-space: nowrap;
+    }
+
+    .wifi-toggle {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(0,0,0,0.16);
+      overflow: hidden;
+    }
+
+    .wifi-toggle summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--text);
+      font-size: 0.86rem;
+      user-select: none;
+    }
+
+    .wifi-toggle summary::-webkit-details-marker { display: none; }
+
+    .wifi-toggle summary span:last-child {
+      color: var(--accent);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.78rem;
+    }
+
+    .wifi-toggle[open] summary {
+      border-bottom: 1px solid rgba(13,34,53,0.9);
+      background: rgba(0,229,255,0.03);
+    }
+
+    .wifi-details {
+      padding: 14px 16px 16px;
+    }
+
+    .wifi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+    }
+
+    .wifi-meta {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: rgba(0,0,0,0.18);
+    }
+
+    .wifi-meta .k {
+      color: var(--dim);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 5px;
+    }
+
+    .wifi-meta .v {
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      word-break: break-word;
+    }
+
+    .wifi-subtoggle {
+      margin-top: 12px;
+      border: 1px solid rgba(13,34,53,0.9);
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(0,0,0,0.14);
+    }
+
+    .wifi-subtoggle summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text);
+      font-size: 0.8rem;
+    }
+
+    .wifi-subtoggle summary::-webkit-details-marker { display: none; }
+
+    .wifi-subtoggle[open] summary {
+      border-bottom: 1px solid rgba(13,34,53,0.9);
+    }
+
+    /* ── SERVICES ─────────────────────────────────── */
+    .services-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .svc-chip {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--dim);
+    }
+
+    /* ── PRINT / EXPORT ─────────────────────────────── */
+    .export-bar {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-bottom: 20px;
+    }
+
+    .btn-export {
+      padding: 9px 20px;
+      background: rgba(0,229,255,0.06);
+      border: 1px solid rgba(0,229,255,0.25);
+      border-radius: 8px;
+      color: var(--accent);
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-export:hover { background: rgba(0,229,255,0.12); }
+
+    .btn-export.secondary {
+      background: rgba(255,61,113,0.08);
+      border-color: rgba(255,61,113,0.24);
+      color: #ff7da0;
+    }
+
+    .btn-export.secondary:hover { background: rgba(255,61,113,0.14); }
+
+    .ai-review {
+      display: none;
+      background: linear-gradient(135deg, rgba(255,61,113,0.07), rgba(10,21,32,0.95));
+      border: 1px solid rgba(255,61,113,0.18);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 28px;
+    }
+
+    .ai-review.visible { display: block; }
+
+    .ai-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .ai-header h3 {
+      color: #fff;
+      font-size: 1rem;
+    }
+
+    .ai-meta {
+      color: var(--dim);
+      font-size: 0.78rem;
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    .ai-summary {
+      color: var(--text);
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+
+    /* ── LOADING SCREEN ─────────────────────────────── */
+    #loading {
+      position: fixed; inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      gap: 24px;
+    }
+
+    .spinner {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loading p {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.9rem;
+      color: var(--dim);
+      animation: blink2 1.5s ease infinite;
+    }
+
+    @keyframes blink2 { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    #main-content { display: none; }
+
+    @media (max-width: 768px) {
+      .severity-grid   { grid-template-columns: repeat(3, 1fr); }
+      .info-row        { grid-template-columns: 1fr; }
+      .device-hero     { grid-template-columns: 1fr; }
+      .security-flags  { flex-direction: row; flex-wrap: wrap; }
+    }
+
+    @media print {
+      body::before, #loading { display: none; }
+      #main-content { display: block !important; }
+      .btn-rescan, .btn-export, .export-bar, .filter-row { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <p>Loading security report...</p>
+</div>
+
+<div id="main-content">
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-left">
+      <div class="logo-sm">🔍</div>
+      <div>
+        <h1>Security Report</h1>
+        <div class="scan-time" id="scanTime">—</div>
+      </div>
+    </div>
+    <a href="/" class="btn-rescan">← New Scan</a>
+  </header>
+
+  <div class="export-bar">
+    <button class="btn-export secondary" id="aiReviewBtn" onclick="loadAiReview()">AI Review</button>
+    <button class="btn-export" onclick="window.print()">🖨 Print Report</button>
+    <button class="btn-export" onclick="exportJSON()">⬇ Export JSON</button>
+  </div>
+
+  <!-- DEVICE HERO -->
+  <div class="device-hero">
+    <div>
+      <h2 id="devModel">Loading...</h2>
+      <div class="model-sub" id="devSub">—</div>
+      <div class="device-props" id="deviceProps"></div>
+    </div>
+    <div class="security-flags" id="securityFlags"></div>
+  </div>
+
+  <!-- SEVERITY SUMMARY -->
+  <div class="severity-grid">
+    <div class="sev-card critical"><div class="count" id="cnt-critical">0</div><div class="label">Critical</div></div>
+    <div class="sev-card high">   <div class="count" id="cnt-high">0</div>   <div class="label">High</div></div>
+    <div class="sev-card medium"> <div class="count" id="cnt-medium">0</div> <div class="label">Medium</div></div>
+    <div class="sev-card low">    <div class="count" id="cnt-low">0</div>    <div class="label">Low</div></div>
+    <div class="sev-card info">   <div class="count" id="cnt-info">0</div>   <div class="label">Info / Safe</div></div>
+  </div>
+
+  <div class="ai-review" id="aiReviewCard">
+    <div class="ai-header">
+      <div>
+        <h3>AI Analyst Review</h3>
+        <div class="ai-meta" id="aiMeta">Not generated yet</div>
+      </div>
+    </div>
+    <div class="ai-summary" id="aiSummary"></div>
+    <div class="helper-note" id="aiFalsePositive"></div>
+    <div class="risk-list" id="aiFindings"></div>
+  </div>
+
+  <!-- EXTRA INFO ROW -->
+  <div class="info-row">
+    <div class="info-card">
+      <h3>📶 Network</h3>
+      <div id="networkInfo"></div>
+    </div>
+    <div class="info-card">
+      <h3>🔋 Battery</h3>
+      <div id="batteryInfo"></div>
+    </div>
+    <div class="info-card">
+      <h3>💾 Storage</h3>
+      <div id="storageInfo"></div>
+    </div>
+  </div>
+
+  <!-- ACCOUNTS SECTION -->
+  <div class="section-header">
+    <h2>📧 Accounts &amp; Emails</h2>
+    <span class="badge" id="acc-count">0 accounts</span>
+    <div class="sep"></div>
+  </div>
+  <div class="accounts-grid" id="accountsGrid"></div>
+
+  <!-- APPS SECTION -->
+  <div class="section-header">
+    <h2>📱 Application Analysis</h2>
+    <span class="badge" id="app-count">0 apps</span>
+    <div class="sep"></div>
+  </div>
+
+  <div class="filter-row">
+    <button class="filter-btn active" data-filter="all"    onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn f-critical" data-filter="critical" onclick="setFilter('critical',this)">🔴 Critical</button>
+    <button class="filter-btn f-high"     data-filter="high"     onclick="setFilter('high',this)">🟠 High</button>
+    <button class="filter-btn f-medium"   data-filter="medium"   onclick="setFilter('medium',this)">🟡 Medium</button>
+    <button class="filter-btn f-low"      data-filter="low"      onclick="setFilter('low',this)">🟢 Low</button>
+    <button class="filter-btn"            data-filter="third"    onclick="setFilter('third',this)">3rd Party</button>
+    <button class="filter-btn"            data-filter="system"   onclick="setFilter('system',this)">System</button>
+    <button class="filter-btn"            data-filter="review"   onclick="setFilter('review',this)">Needs Review</button>
+    <input class="search-box" placeholder="🔍  Search apps..." oninput="filterSearch(this.value)" id="searchBox"/>
+  </div>
+
+  <div class="app-table-wrap">
+    <table id="appTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>App / Package</th>
+          <th>Version</th>
+          <th>Severity</th>
+          <th>Dangerous Perms</th>
+          <th>Type</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="appTbody"></tbody>
+    </table>
+  </div>
+
+  <!-- RUNNING SERVICES -->
+  <div class="section-header" style="margin-top:36px">
+    <h2>⚙️ Running Services</h2>
+    <div class="sep"></div>
+  </div>
+  <div class="services-wrap" id="servicesWrap"></div>
+
+</div><!-- .wrap -->
+</div><!-- #main-content -->
+
+<script>
+  let reportData = null;
+  let currentFilter = 'all';
+  let currentSearch = '';
+
+  const SEV_ORDER = { critical:0, high:1, medium:2, low:3, info:4 };
+
+  function sevBadge(s) {
+    return `<span class="severity-badge sev-${s}">${s.toUpperCase()}</span>`;
+  }
+
+  function typeBadge(appType) {
+    const labelMap = { system: 'System', third_party: '3rd Party', review: 'Needs Review' };
+    return `<span class="type-badge type-${appType}">${labelMap[appType] || 'Unknown'}</span>`;
+  }
+
+  function kv(k, v) {
+    return `<div class="info-item"><span class="k">${k}</span><span class="v">${v || '—'}</span></div>`;
+  }
+
+  function wifiMeta(label, value) {
+    return `<div class="wifi-meta"><div class="k">${label}</div><div class="v">${value || 'â€”'}</div></div>`;
+  }
+
+  function devProp(label, value) {
+    return `<div class="device-prop"><div class="label">${label}</div><div class="value">${value || '—'}</div></div>`;
+  }
+
+  function flag(icon, label, level) {
+    return `<div class="flag ${level}">${icon} ${label}</div>`;
+  }
+
+  function renderDevice(d) {
+    document.getElementById('devModel').textContent = `${d.brand} ${d.model}`;
+    document.getElementById('devSub').textContent =
+      `Android ${d.android_version} · SDK ${d.sdk_version} · ${d.manufacturer}`;
+
+    const props = [
+      ['Security Patch', d.security_patch],
+      ['Build', d.build_number],
+      ['Serial', d.serial],
+      ['CPU ABI', d.cpu_abi],
+      ['Screen', d.screen_size],
+      ['Kernel', d.kernel],
+      ['Encryption', d.encryption || 'Unknown'],
+      ['Timezone', d.timezone],
+      ['Language', d.language],
+      ['Hardware', d.hardware],
+      ['Bootloader', d.bootloader],
+      ['Baseband', d.baseband],
+    ];
+    document.getElementById('deviceProps').innerHTML = props.map(([l,v]) => devProp(l,v)).join('');
+
+    const flags = [];
+    flags.push(d.is_rooted
+      ? flag('⚠️', 'Device Rooted', 'danger')
+      : flag('✔', 'Not Rooted', 'ok'));
+    flags.push(d.unknown_sources
+      ? flag('⚠️', 'Unknown Sources ON', 'warn')
+      : flag('✔', 'Unknown Sources OFF', 'ok'));
+    flags.push(d.usb_debug
+      ? flag('ℹ', 'USB Debug Active', 'info')
+      : flag('✔', 'USB Debug OFF', 'ok'));
+    flags.push(d.encryption === 'encrypted'
+      ? flag('✔', 'Storage Encrypted', 'ok')
+      : flag('⚠️', 'Not Encrypted', 'warn'));
+
+    document.getElementById('securityFlags').innerHTML = flags.join('');
+  }
+
+  function deriveSeveritySummary(apps) {
+    return (apps || []).reduce((acc, app) => {
+      const sev = app.severity || 'info';
+      acc[sev] = (acc[sev] || 0) + 1;
+      return acc;
+    }, { critical:0, high:0, medium:0, low:0, info:0 });
+  }
+
+  function renderSeverity(s, apps) {
+    const summary = s && Object.values(s).some(v => v > 0) ? s : deriveSeveritySummary(apps);
+    ['critical','high','medium','low','info'].forEach(k => {
+      document.getElementById(`cnt-${k}`).textContent = summary[k] || 0;
+    });
+  }
+
+  function renderInfoCards(net, bat, storage) {
+    const wifiSummary = `
+      <div class="wifi-shell">
+        <div class="wifi-hero">
+          <div class="wifi-main">
+            <div class="wifi-title">${net.current_wifi_ssid || 'No active WiFi'}</div>
+            <div class="wifi-subtitle">${net.current_wifi_bssid || 'Unknown BSSID'} • ${net.current_wifi_security || 'Unknown security'}</div>
+          </div>
+          <div class="wifi-pills">
+            <span class="wifi-pill">${net.current_wifi_rssi || 'Unknown RSSI'}</span>
+            <span class="wifi-pill">${net.current_wifi_frequency || 'Unknown frequency'}</span>
+            <span class="wifi-pill">${net.current_wifi_link_speed || 'Unknown speed'}</span>
+          </div>
+        </div>
+        <details class="wifi-toggle">
+          <summary>
+            <span>WiFi details</span>
+            <span>Click to expand</span>
+          </summary>
+          <div class="wifi-details">
+            <div class="wifi-grid">
+              ${wifiMeta('IP Address', net.ip_address)}
+              ${wifiMeta('MAC', net.mac_address)}
+              ${wifiMeta('BSSID', net.current_wifi_bssid)}
+              ${wifiMeta('Security', net.current_wifi_security)}
+              ${wifiMeta('WiFi Standard', net.current_wifi_standard)}
+              ${wifiMeta('RSSI', net.current_wifi_rssi)}
+              ${wifiMeta('Frequency', net.current_wifi_frequency)}
+              ${wifiMeta('Link Speed', net.current_wifi_link_speed)}
+              ${wifiMeta('TX Speed', net.current_wifi_tx_link_speed)}
+              ${wifiMeta('RX Speed', net.current_wifi_rx_link_speed)}
+              ${wifiMeta('Trusted', net.current_wifi_trusted)}
+              ${wifiMeta('Interfaces', net.interfaces_summary + ' detected')}
+              ${wifiMeta('Saved Networks', net.saved_networks_total)}
+              ${wifiMeta('Open Saved WiFi', net.saved_open_networks)}
+              ${wifiMeta('Weak Saved WiFi', net.saved_weak_networks)}
+              ${wifiMeta('Hotspot Security', net.hotspot_is_open ? 'Open hotspot' : net.hotspot_security_type)}
+            </div>
+          </div>
+        </details>
+      </div>`;
+    document.getElementById('networkInfo').innerHTML = wifiSummary;
+
+    const wifiRisks = (net.wifi_risks || []).map(r =>
+      `<div class="risk-item ${r.level}"><strong>${r.title}</strong><div>${r.detail}</div></div>`
+    ).join('');
+    document.getElementById('networkInfo').innerHTML += wifiRisks
+      ? `<div class="risk-list">${wifiRisks}</div>`
+      : `<div class="helper-note">No immediate Wi-Fi security findings were detected from the ADB-visible network metadata.</div>`;
+    if (net.wifi_password_check_note) {
+      document.getElementById('networkInfo').innerHTML += `<div class="helper-note">${net.wifi_password_check_note}</div>`;
+    }
+    if ((net.saved_network_samples || []).length) {
+      const samples = net.saved_network_samples
+        .map(n => `<div class="risk-item low"><strong>${n.ssid}</strong><div>${n.security}</div></div>`)
+        .join('');
+      document.getElementById('networkInfo').innerHTML += `
+        <details class="wifi-subtoggle">
+          <summary>
+            <span>Saved WiFi samples</span>
+            <span>${net.saved_network_samples.length} entries</span>
+          </summary>
+          <div class="wifi-details">
+            <div class="risk-list">${samples}</div>
+          </div>
+        </details>`;
+    }
+
+    const batMap = {status:'1=Charging 2=Discharging 3=N/A 4=None 5=Full'};
+    document.getElementById('batteryInfo').innerHTML =
+      kv('Level', bat.level ? bat.level + '%' : '—') +
+      kv('Status', bat.status) +
+      kv('Health', bat.health) +
+      kv('Technology', bat.technology) +
+      kv('Temp', bat.temperature ? (parseInt(bat.temperature)/10).toFixed(1) + '°C' : '—');
+
+    document.getElementById('storageInfo').innerHTML =
+      `<pre style="font-family:'Share Tech Mono',monospace;font-size:0.75rem;color:var(--dim);white-space:pre-wrap">${storage.raw || 'N/A'}</pre>`;
+  }
+
+  function renderAccounts(accounts) {
+    document.getElementById('acc-count').textContent = `${accounts.length} accounts`;
+    if (!accounts.length) {
+      document.getElementById('accountsGrid').innerHTML =
+        '<p style="color:var(--dim);font-size:0.85rem">No accounts found (may need root or device unlock)</p>';
+      return;
+    }
+    document.getElementById('accountsGrid').innerHTML = accounts.map(a => {
+      const isGmail = a.name.includes('@gmail') || a.type.includes('google') || a.type.includes('gmail');
+      const icon = isGmail ? '📧' : '👤';
+      const cls  = a.type.includes('gmail') ? 'acc-gmail' : a.type.includes('google') ? 'acc-google' : 'acc-other';
+      const apps = (a.likely_apps || []).map(p => `<span>${p.split('.').slice(-1)[0]}</span>`).join('');
+      return `
+        <div class="account-card">
+          <div class="acc-icon ${cls}">${icon}</div>
+          <div class="acc-name">${a.name}</div>
+          <div class="acc-type">${a.type}</div>
+          ${apps ? `<div class="linked-apps">Likely used by: ${apps}</div>` : ''}
+        </div>`;
+    }).join('');
+  }
+
+  let allApps = [];
+
+  function renderApps(apps) {
+    allApps = [...apps].sort((a,b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
+    const typeCounts = apps.reduce((acc, app) => {
+      acc[app.app_type || 'review'] = (acc[app.app_type || 'review'] || 0) + 1;
+      return acc;
+    }, { system: 0, third_party: 0, review: 0 });
+    document.getElementById('app-count').textContent =
+      `${apps.length} apps • ${typeCounts.system || 0} system • ${typeCounts.third_party || 0} 3rd party • ${typeCounts.review || 0} review`;
+    applyFilter();
+  }
+
+  function applyFilter() {
+    const tbody = document.getElementById('appTbody');
+    const q = currentSearch.toLowerCase();
+    const filtered = allApps.filter(app => {
+      const matchSev = currentFilter === 'all' || app.severity === currentFilter ||
+        (currentFilter === 'third' && app.app_type === 'third_party') ||
+        (currentFilter === 'system' && app.app_type === 'system') ||
+        (currentFilter === 'review' && app.app_type === 'review');
+      const matchSearch = !q || app.package.toLowerCase().includes(q) ||
+        (app.classification_reason || '').toLowerCase().includes(q);
+      return matchSev && matchSearch;
+    });
+
+    tbody.innerHTML = filtered.map((app, i) => {
+      const dangerPerms = (app.permissions?.dangerous || [])
+        .map(p => `<span class="perm-chip">${p.replace('android.permission.','')}</span>`)
+        .join('');
+      const morePerms = app.permissions?.granted?.length || 0;
+
+      const detailId = `detail-${i}`;
+      const allGranted = (app.permissions?.granted || []).join('\n');
+
+      const detailRows = [
+        ['Package',      app.package],
+        ['Version',      `${app.version_name} (${app.version_code})`],
+        ['App Type',     (app.app_type || 'review').replace('_', ' ')],
+        ['Confidence',   app.classification_confidence],
+        ['Risk Score',   app.risk_score],
+        ['Min SDK',      app.min_sdk],
+        ['Target SDK',   app.target_sdk],
+        ['UID',          app.uid],
+        ['Install Date', app.install_date],
+        ['Last Updated', app.last_updated],
+        ['Data Dir',     app.data_dir],
+        ['APK Path',     app.apk_path],
+        ['Profiles',     (app.app_profiles || []).join(', ')],
+        ['Reason',       app.classification_reason],
+        ['Risk Logic',   app.risk_explanation],
+      ].map(([k,v]) => `<div class="detail-kv"><div class="k">${k}</div><div class="v">${v || '—'}</div></div>`).join('');
+
+      const allPermChips = (app.permissions?.granted || [])
+        .map(p => `<span class="perm-chip" style="${app.permissions.dangerous?.includes(p) ? '' : 'background:rgba(64,196,255,0.07);color:#80d8ff;border-color:rgba(64,196,255,0.2)'}">${p.replace('android.permission.','')}</span>`)
+        .join('');
+
+      return `
+        <tr class="app-row" data-sev="${app.severity}" data-system="${app.is_system}">
+          <td style="color:var(--dim);font-size:0.8rem">${i+1}</td>
+          <td>
+            <div class="app-label">${app.package.split('.').slice(-1)[0]}</div>
+            <div class="pkg-name">${app.package}</div>
+          </td>
+          <td style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;color:var(--dim)">${app.version_name || '—'}</td>
+          <td>${sevBadge(app.severity)}</td>
+          <td>${dangerPerms || '<span style="color:var(--dim);font-size:0.78rem">None</span>'}
+              ${morePerms > 0 ? `<div style="font-size:0.7rem;color:var(--dim);margin-top:4px">+${morePerms} total permissions</div>` : ''}
+          </td>
+          <td>${typeBadge(app.app_type || (app.is_system ? 'system' : 'third_party'))}</td>
+          <td><button class="expand-btn" onclick="toggleDetail('${detailId}',this)">▼ More</button></td>
+        </tr>
+        <tr class="detail-row" id="${detailId}">
+          <td colspan="7" class="detail-cell">
+            <div class="detail-grid">${detailRows}</div>
+            <div style="font-size:0.75rem;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">All Permissions (${app.permissions?.granted?.length || 0})</div>
+            <div>${allPermChips || '<span style="color:var(--dim);font-size:0.8rem">No permissions</span>'}</div>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  function toggleDetail(id, btn) {
+    const row = document.getElementById(id);
+    row.classList.toggle('open');
+    btn.textContent = row.classList.contains('open') ? '▲ Less' : '▼ More';
+  }
+
+  function setFilter(f, btn) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyFilter();
+  }
+
+  function filterSearch(q) {
+    currentSearch = q;
+    applyFilter();
+  }
+
+  function renderServices(services) {
+    const wrap = document.getElementById('servicesWrap');
+    if (!services.length) {
+      wrap.innerHTML = '<span style="color:var(--dim);font-size:0.85rem">No running services captured</span>';
+      return;
+    }
+    wrap.innerHTML = services.map(s => `<div class="svc-chip">${s}</div>`).join('');
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `android-audit-${Date.now()}.json`;
+    a.click();
+  }
+
+  async function loadAiReview() {
+    const btn = document.getElementById('aiReviewBtn');
+    const card = document.getElementById('aiReviewCard');
+    const meta = document.getElementById('aiMeta');
+    const summary = document.getElementById('aiSummary');
+    const falsePositive = document.getElementById('aiFalsePositive');
+    const findings = document.getElementById('aiFindings');
+
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+    card.classList.add('visible');
+    meta.textContent = 'Generating AI review...';
+    summary.textContent = '';
+    falsePositive.textContent = '';
+    findings.innerHTML = '';
+
+    try {
+      const r = await fetch('/api/ai-review');
+      const d = await r.json();
+      if (d.status !== 'ready' || !d.data) {
+        meta.textContent = d.error || 'AI review is not ready yet.';
+        return;
+      }
+
+      const ai = d.data;
+      if (ai.error) {
+        meta.textContent = ai.error;
+        summary.textContent = ai.details || '';
+        return;
+      }
+
+      meta.textContent = `Model: ${ai.model || 'configured'} • Confidence: ${ai.confidence || 'unknown'} • Assessment: ${ai.overall_assessment || 'n/a'}`;
+      summary.textContent = ai.summary || '';
+      falsePositive.textContent = ai.false_positive_notes || '';
+      findings.innerHTML = (ai.findings || []).map(f => `
+        <div class="risk-item ${f.severity}">
+          <strong>${f.title}</strong>
+          <div style="margin-bottom:6px;color:var(--dim);font-size:0.75rem">${f.package} • ${f.severity.toUpperCase()} • confidence ${f.confidence}</div>
+          <div>${f.rationale}</div>
+          <div class="helper-note" style="margin-top:8px">${f.recommended_action}</div>
+        </div>`).join('') || '<div class="helper-note">No AI findings returned.</div>';
+    } catch (e) {
+      meta.textContent = 'AI review request failed.';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'AI Review';
+    }
+  }
+
+  async function loadReport() {
+    try {
+      const r = await fetch('/api/result');
+      const d = await r.json();
+
+      if (d.status !== 'ready') {
+        setTimeout(loadReport, 1000);
+        return;
+      }
+
+      reportData = d.data;
+
+      if (reportData.error) {
+        document.getElementById('loading').innerHTML =
+          `<p style="color:var(--critical);font-size:1.1rem">Error: ${reportData.error}</p>
+           <a href="/" class="btn-rescan" style="margin-top:16px">← Go Back</a>`;
+        return;
+      }
+
+      // Render
+      document.getElementById('scanTime').textContent =
+        'Scanned: ' + new Date(reportData.scan_time).toLocaleString();
+
+      renderDevice(reportData.device);
+      renderSeverity(reportData.severity_summary, reportData.apps || []);
+      renderInfoCards(reportData.network, reportData.battery, reportData.storage);
+      renderAccounts(reportData.accounts || []);
+      renderApps(reportData.apps || []);
+      renderServices(reportData.running_services || []);
+
+      // Show content
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('main-content').style.display = 'block';
+    } catch(e) {
+      setTimeout(loadReport, 1500);
+    }
+  }
+
+  loadReport();
+</script>
+</body>
+</html>
