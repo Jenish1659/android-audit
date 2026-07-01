@@ -119,7 +119,7 @@ def status():
 
 if __name__ == "__main__":
     print("\n" + "="*55)
-    print("  🤖  Android Security Auditor")
+    print("  [Android Security Auditor]")
     print("="*55)
     print("  Open your browser: http://localhost:5000")
     print("  Connect your Android via USB with ADB enabled")
